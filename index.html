@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blood Bank Inventory Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="login-shell" id="loginShell">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">BB</div>
+        <div>
+          <p class="brand-title">BloodCare Portal</p>
+          <p class="brand-subtitle">Hospital and user access</p>
+        </div>
+      </div>
+      <p class="login-intro">Choose your role, sign in, and access inventory management or blood requests.</p>
+      <div class="role-switch" id="roleSwitch">
+        <button type="button" class="role-btn active" data-role="hospital">Hospital</button>
+        <button type="button" class="role-btn" data-role="user">User</button>
+      </div>
+      <form id="loginForm" class="login-form">
+        <label for="loginUsername">Username</label>
+        <input id="loginUsername" name="username" type="text" placeholder="admin" required />
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" name="password" type="password" placeholder="hospital123" required />
+        <label class="show-password">
+          <input id="showPasswordToggle" type="checkbox" /> Show password
+        </label>
+        <button id="loginButton" class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+      <p class="login-note">Hospital access: <strong>admin / hospital123</strong> · User access: <strong>donor / user123</strong></p>
+      <div class="api-error hidden" id="loginError"></div>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">BB</div>
+        <div>
+          <p class="brand-title">BloodCare</p>
+          <p class="brand-subtitle">Inventory Command</p>
+        </div>
+      </div>
+      <nav class="nav-menu" id="sidebarNav"></nav>
+      <div class="sidebar-foot">
+        <p>System status</p>
+        <div class="status-chip green">Nominal</div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <div class="app-header">
+        <div>
+          <p class="eyebrow">Hospital Blood Bank</p>
+          <h1 id="pageTitle">Inventory Management Overview</h1>
+          <p id="pageSubtitle">Monitor inventory, expiration risk, and blood availability.</p>
+        </div>
+        <div class="top-actions">
+          <button id="refreshButton" class="btn btn-secondary">Refresh</button>
+          <button id="signOutButton" class="btn btn-primary">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="api-error hidden" id="portalError"></div>
+
+      <section class="hero-panel" id="hospitalView">
+        <div class="hero-copy">
+          <p class="hero-label">Live Inventory Control</p>
+          <h2>Critical stock awareness for every blood group</h2>
+          <p>Monitor available capacity, run rates, and expiration risk with a clinical high-tech interface designed for hospital teams.</p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-card">
+            <span>Available units</span>
+            <strong id="availableUnits">--</strong>
+          </div>
+          <div class="stat-card">
+            <span>Critical feeds</span>
+            <strong id="criticalFeeds">--</strong>
+          </div>
+          <div class="stat-card">
+            <span>Expiring soon</span>
+            <strong id="expiringSoon">--</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="blood-grid-section">
+        <div class="section-header">
+          <h3>Blood Group Liquidity</h3>
+          <p>Real-time fill levels for each blood inventory pool.</p>
+        </div>
+        <div class="blood-grid" id="bloodGrid"></div>
+      </section>
+
+      <section class="table-section">
+        <div class="section-header split">
+          <div>
+            <h3>Live Inventory</h3>
+            <p>Urgent unit expirations highlighted for rapid action.</p>
+          </div>
+          <div class="status-summary">
+            <span id="lastUpdated">Updated --</span>
+          </div>
+        </div>
+        <div class="table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Unit ID</th>
+                <th>Blood Type</th>
+                <th>Expiry In</th>
+                <th>Storage</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="management-section" id="inventoryManageSection">
+        <div class="section-header">
+          <h3>Inventory Management</h3>
+          <p>Add new blood units to the system quickly.</p>
+        </div>
+        <div class="management-card">
+          <div class="management-grid">
+            <label>
+              Blood Type
+              <select id="newBloodType">
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </label>
+            <label>
+              Expiry hours
+              <input id="expiryHours" type="number" min="0" value="24" />
+            </label>
+            <label>
+              Expiry minutes
+              <input id="expiryMinutes" type="number" min="0" max="59" value="0" />
+            </label>
+            <label>
+              Storage
+              <input id="storageCondition" type="text" value="Cold Chain" />
+            </label>
+          </div>
+          <div class="management-actions">
+            <button id="addInventoryButton" class="btn btn-primary" type="button">Add Inventory Unit</button>
+            <span id="inventoryMessage" class="management-message hidden"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="request-management-section hidden" id="adminRequestSection">
+        <div class="section-header">
+          <h3>Pending Blood Requests</h3>
+          <p>Accept or reject requests from the hospital dashboard.</p>
+        </div>
+        <div class="table-card">
+          <table class="request-table">
+            <thead>
+              <tr>
+                <th>Requester</th>
+                <th>Blood Type</th>
+                <th>Units</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="requestsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="user-dashboard hidden" id="userView">
+        <div class="hero-panel user-hero">
+          <div class="hero-copy">
+            <p class="hero-label">Blood Request Portal</p>
+            <h2>Easily search and request available blood units.</h2>
+            <p>Access verified hospital blood inventory and send fast requests for urgent needs.</p>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-card">
+              <span>Available groups</span>
+              <strong id="userAvailableGroups">--</strong>
+            </div>
+            <div class="stat-card">
+              <span>Ready to request</span>
+              <strong id="userReadyCount">--</strong>
+            </div>
+          </div>
+        </div>
+
+        <section class="blood-grid-section">
+          <div class="section-header">
+            <h3>Available Blood Types</h3>
+            <p>Choose the best match and submit your request.</p>
+          </div>
+          <div class="blood-grid" id="userBloodGrid"></div>
+        </section>
+
+        <section class="request-section">
+          <div class="section-header">
+            <h3>Request Blood</h3>
+            <p>Submit your details and our hospital team will review it.</p>
+          </div>
+          <div class="request-card">
+            <form id="requestForm">
+              <label>
+                Your name
+                <input id="requestName" type="text" placeholder="Full name" required />
+              </label>
+              <label>
+                Blood type
+                <select id="requestBloodType">
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </label>
+              <label>
+                Units needed
+                <input id="requestUnits" type="number" min="1" value="1" required />
+              </label>
+              <label>
+                Reason for request
+                <textarea id="requestReason" rows="4" placeholder="Reason for blood request" required></textarea>
+              </label>
+              <button class="btn btn-primary" type="submit">Submit Request</button>
+            </form>
+            <div id="requestMessage" class="management-message hidden"></div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const loginShell = document.getElementById('loginShell');
+    const appShell = document.getElementById('appShell');
+    const roleButtons = document.querySelectorAll('.role-btn');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const portalError = document.getElementById('portalError');
+    const showPasswordToggle = document.getElementById('showPasswordToggle');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+    const sidebarNav = document.getElementById('sidebarNav');
+    const hospitalView = document.getElementById('hospitalView');
+    const inventoryManageSection = document.getElementById('inventoryManageSection');
+    const userView = document.getElementById('userView');
+    const refreshButton = document.getElementById('refreshButton');
+    const signOutButton = document.getElementById('signOutButton');
+    const addInventoryButton = document.getElementById('addInventoryButton');
+    const inventoryMessage = document.getElementById('inventoryMessage');
+    const requestForm = document.getElementById('requestForm');
+    const requestMessage = document.getElementById('requestMessage');
+    const userAvailableGroups = document.getElementById('userAvailableGroups');
+    const userReadyCount = document.getElementById('userReadyCount');
+    const bloodGrid = document.getElementById('bloodGrid');
+    const userBloodGrid = document.getElementById('userBloodGrid');
+    const inventoryTableBody = document.getElementById('inventoryTableBody');
+    const availableUnitsEl = document.getElementById('availableUnits');
+    const criticalFeedsEl = document.getElementById('criticalFeeds');
+    const expiringSoonEl = document.getElementById('expiringSoon');
+    const lastUpdatedEl = document.getElementById('lastUpdated');
+    const adminRequestSection = document.getElementById('adminRequestSection');
+    const requestsTableBody = document.getElementById('requestsTableBody');
+    let countdownCells = [];
+    let currentRole = 'hospital';
+
+    function setActiveRole(role) {
+      currentRole = role;
+      roleButtons.forEach(button => {
+        button.classList.toggle('active', button.dataset.role === role);
+      });
+      if (role === 'hospital') {
+        document.getElementById('loginUsername').placeholder = 'admin';
+        document.getElementById('loginPassword').placeholder = 'hospital123';
+      } else {
+        document.getElementById('loginUsername').placeholder = 'donor';
+        document.getElementById('loginPassword').placeholder = 'user123';
+      }
+    }
+
+    function showLoginError(message) {
+      loginError.textContent = message;
+      loginError.classList.remove('hidden');
+    }
+
+    showPasswordToggle.addEventListener('change', () => {
+      const passwordInput = document.getElementById('loginPassword');
+      passwordInput.type = showPasswordToggle.checked ? 'text' : 'password';
+    });
+
+    showPasswordToggle.addEventListener('change', () => {
+      const passwordInput = document.getElementById('loginPassword');
+      passwordInput.type = showPasswordToggle.checked ? 'text' : 'password';
+    });
+
+    function hideLoginError() {
+      loginError.textContent = '';
+      loginError.classList.add('hidden');
+    }
+
+    function showPortalError(message) {
+      portalError.textContent = message;
+      portalError.classList.remove('hidden');
+    }
+
+    function hidePortalError() {
+      portalError.textContent = '';
+      portalError.classList.add('hidden');
+    }
+
+    function showApp(role) {
+      loginShell.classList.add('hidden');
+      appShell.classList.remove('hidden');
+      if (role === 'hospital') {
+        hospitalView.classList.remove('hidden');
+        inventoryManageSection.classList.remove('hidden');
+        adminRequestSection.classList.add('hidden');
+        userView.classList.add('hidden');
+        pageTitle.textContent = 'Inventory Management Overview';
+        pageSubtitle.textContent = 'Monitor inventory, expiration risk, and blood availability.';
+      } else {
+        hospitalView.classList.add('hidden');
+        inventoryManageSection.classList.add('hidden');
+        adminRequestSection.classList.add('hidden');
+        userView.classList.remove('hidden');
+        pageTitle.textContent = 'Blood Request Portal';
+        pageSubtitle.textContent = 'Request needed blood units and view available inventory.';
+      }
+      setupNav(role);
+      refreshData();
+    }
+
+    function showLoginPage() {
+      loginShell.classList.remove('hidden');
+      appShell.classList.add('hidden');
+    }
+
+    function setupNav(role) {
+      sidebarNav.innerHTML = '';
+      if (role === 'hospital') {
+        sidebarNav.innerHTML = `
+          <button class="nav-link active" data-view="dashboard">Dashboard</button>
+          <button class="nav-link" data-view="manage">Add Inventory</button>
+          <button class="nav-link" data-view="requests">Requests</button>
+        `;
+      } else {
+        sidebarNav.innerHTML = `
+          <button class="nav-link active" data-view="browse">Browse Blood</button>
+          <button class="nav-link" data-view="request">Request Blood</button>
+        `;
+      }
+      document.querySelectorAll('#sidebarNav .nav-link').forEach(button => {
+        button.addEventListener('click', () => {
+          document.querySelectorAll('#sidebarNav .nav-link').forEach(btn => btn.classList.remove('active'));
+          button.classList.add('active');
+          const view = button.dataset.view;
+          if (currentRole === 'hospital') {
+            if (view === 'dashboard') {
+              hospitalView.classList.remove('hidden');
+              inventoryManageSection.classList.remove('hidden');
+              adminRequestSection.classList.add('hidden');
+              userView.classList.add('hidden');
+            } else if (view === 'manage') {
+              hospitalView.classList.add('hidden');
+              inventoryManageSection.classList.remove('hidden');
+              adminRequestSection.classList.add('hidden');
+              userView.classList.add('hidden');
+            } else {
+              hospitalView.classList.add('hidden');
+              inventoryManageSection.classList.add('hidden');
+              adminRequestSection.classList.remove('hidden');
+              userView.classList.add('hidden');
+              loadRequests();
+            }
+          } else {
+            hospitalView.classList.add('hidden');
+            inventoryManageSection.classList.add('hidden');
+            adminRequestSection.classList.add('hidden');
+            userView.classList.remove('hidden');
+          }
+        });
+      });
+    }
+
+    function formatTime(seconds) {
+      const hrs = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(seconds % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function getExpiryStatus(seconds) {
+      if (seconds <= 36000) return 'red';
+      if (seconds <= 86400) return 'amber';
+      return 'green';
+    }
+
+    function renderBloodCards(groups, targetGrid) {
+      targetGrid.innerHTML = groups
+        .map(group => {
+          return `
+            <article class="blood-card ${group.theme}">
+              <div class="blood-card-title">${group.type}</div>
+              <div class="gauge">
+                <div class="gauge-fill" style="--fill: ${group.fill}%"></div>
+                <div class="gauge-overlay">
+                  <span>${group.fill}%</span>
+                  <small>${group.label}</small>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderInventoryTable(items) {
+      inventoryTableBody.innerHTML = items
+        .map(item => {
+          const status = getExpiryStatus(item.expirySeconds);
+          return `
+            <tr>
+              <td>${item.id}</td>
+              <td>${item.type}</td>
+              <td class="countdown ${status}" data-seconds="${item.expirySeconds}">${formatTime(item.expirySeconds)}</td>
+              <td>${item.storage}</td>
+            </tr>
+          `;
+        })
+        .join('');
+      countdownCells = Array.from(document.querySelectorAll('.countdown'));
+    }
+
+    function formatStatusChip(status) {
+      const colorClass = status === 'accepted' ? 'green' : status === 'rejected' ? 'red' : 'amber';
+      return `<span class="status-chip ${colorClass}">${status}</span>`;
+    }
+
+    function renderRequestsTable(requests) {
+      requestsTableBody.innerHTML = requests
+        .map(request => {
+          const actionButtons = request.status === 'pending'
+            ? `
+              <button class="btn btn-accept" data-action="accept" data-id="${request.id}">Accept</button>
+              <button class="btn btn-reject" data-action="reject" data-id="${request.id}">Reject</button>
+            `
+            : `<span class="status-chip ${request.status === 'accepted' ? 'green' : 'red'}">${request.status}</span>`;
+          return `
+            <tr>
+              <td>${request.name}</td>
+              <td>${request.bloodType}</td>
+              <td>${request.units}</td>
+              <td>${request.reason}</td>
+              <td>${formatStatusChip(request.status)}</td>
+              <td class="request-actions">${actionButtons}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadRequests() {
+      try {
+        const response = await fetch('/api/requests');
+        if (!response.ok) throw new Error('Unable to load requests');
+        const data = await response.json();
+        renderRequestsTable(data.requests || []);
+      } catch (error) {
+        console.error('Request list error:', error);
+        requestsTableBody.innerHTML = `<tr><td colspan="6">Unable to load requests.</td></tr>`;
+      }
+    }
+
+    async function updateRequestStatus(id, action) {
+      try {
+        const response = await fetch(`/api/requests/${id}/${action}`, {
+          method: 'POST',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Action failed');
+        loadRequests();
+      } catch (error) {
+        console.error('Request action error:', error);
+      }
+    }
+
+    requestsTableBody.addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const id = button.dataset.id;
+      const action = button.dataset.action;
+      if (id && action) {
+        updateRequestStatus(id, action);
+      }
+    });
+
+    function renderStats(stats, groups) {
+      availableUnitsEl.textContent = stats.availableUnits;
+      criticalFeedsEl.textContent = stats.criticalFeeds;
+      expiringSoonEl.textContent = stats.expiringSoon;
+      if (currentRole !== 'hospital') {
+        userAvailableGroups.textContent = groups.length;
+        userReadyCount.textContent = stats.availableUnits;
+      }
+    }
+
+    function refreshData() {
+      hidePortalError();
+      fetch('/api/dashboard')
+        .then(response => {
+          if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+          return response.json();
+        })
+        .then(data => {
+          renderStats(data.stats, data.bloodGroups);
+          renderBloodCards(data.bloodGroups, bloodGrid);
+          renderBloodCards(data.bloodGroups, userBloodGrid);
+          renderInventoryTable(data.inventory);
+          lastUpdatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          if (currentRole === 'hospital') {
+            loadRequests();
+          }
+        })
+        .catch(error => {
+          console.error('Unable to load dashboard data', error);
+          lastUpdatedEl.textContent = 'Updated failed';
+          showPortalError('Unable to load data. Please check your server and database connection.');
+        });
+    }
+
+    loginForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      hideLoginError();
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: currentRole, username, password }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          return showLoginError(data.error || 'Invalid credentials');
+        }
+        showApp(currentRole);
+      } catch (error) {
+        showLoginError('Login failed. Please try again.');
+      }
+    });
+
+    roleButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        setActiveRole(button.dataset.role);
+      });
+    });
+
+    refreshButton.addEventListener('click', refreshData);
+    signOutButton.addEventListener('click', () => {
+      showLoginPage();
+      hidePortalError();
+      setActiveRole('hospital');
+      loginForm.reset();
+      loginError.classList.add('hidden');
+    });
+
+    addInventoryButton.addEventListener('click', async () => {
+      inventoryMessage.classList.add('hidden');
+      const bloodType = document.getElementById('newBloodType').value;
+      const expiryHours = Number(document.getElementById('expiryHours').value);
+      const expiryMinutes = Number(document.getElementById('expiryMinutes').value);
+      const storage = document.getElementById('storageCondition').value.trim();
+      try {
+        const response = await fetch('/api/inventory/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bloodType, expiryHours, expiryMinutes, storage }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to add inventory');
+        inventoryMessage.textContent = data.message;
+        inventoryMessage.classList.remove('hidden');
+        inventoryMessage.classList.remove('error');
+        inventoryMessage.classList.add('success');
+        refreshData();
+      } catch (error) {
+        inventoryMessage.textContent = error.message;
+        inventoryMessage.classList.remove('hidden');
+        inventoryMessage.classList.remove('success');
+        inventoryMessage.classList.add('error');
+      }
+    });
+
+    requestForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      requestMessage.classList.add('hidden');
+      const name = document.getElementById('requestName').value.trim();
+      const bloodType = document.getElementById('requestBloodType').value;
+      const units = Number(document.getElementById('requestUnits').value);
+      const reason = document.getElementById('requestReason').value.trim();
+      try {
+        const response = await fetch('/api/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, bloodType, units, reason }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to submit request');
+        requestMessage.textContent = data.message;
+        requestMessage.classList.remove('hidden');
+        requestMessage.classList.remove('error');
+        requestMessage.classList.add('success');
+        requestForm.reset();
+        refreshData();
+      } catch (error) {
+        requestMessage.textContent = error.message;
+        requestMessage.classList.remove('hidden');
+        requestMessage.classList.remove('success');
+        requestMessage.classList.add('error');
+      }
+    });
+
+    setActiveRole('hospital');
+  </script>
+</body>
+</html>
